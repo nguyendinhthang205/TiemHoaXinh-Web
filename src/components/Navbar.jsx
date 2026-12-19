@@ -244,18 +244,21 @@ export default function Navbar() {
         {/* 1. Thanh tiện ích trên cùng */}
         <div className="thx-top-utility">
           <div className="container thx-top-utility-inner">
-            <span
+            <Link
+              to="/cart"
+              className="thx-promo-link"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 7,
                 color: '#9f1239',
                 fontWeight: 600,
               }}
             >
+              <span className="thx-live-dot" aria-hidden="true" />
               <Ticket size={14} />
               <span>Ưu đãi hôm nay: Chọn Voucher giảm đến 80K trực tiếp tại giỏ hàng</span>
-            </span>
+            </Link>
 
             <div className="thx-util-links">
               {isAdmin && (

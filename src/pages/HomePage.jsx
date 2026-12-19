@@ -38,6 +38,7 @@ import {
   BUDGET_OPTIONS,
   isAdminAccount,
   matchesBudget,
+  isCondolenceProduct,
 } from '../utils/storeUtils';
 
 const HOME_PRODUCTS_CACHE_KEY = 'thx_home_products_cache';
@@ -107,6 +108,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(() => readCachedHomeProducts().length === 0);
   const [previewAsCustomer, setPreviewAsCustomer] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [spotlightIdx, setSpotlightIdx] = useState(0);
+  const [spotlightPaused, setSpotlightPaused] = useState(false);
   const [, setSyncVersion] = useState(0);
 
   const [keyword, setKeyword] = useState(searchParams.get('q') || '');
@@ -248,21 +251,42 @@ export default function HomePage() {
   const isLocalOrHttpImg = (img) =>
     typeof img === 'string' && (img.startsWith('/images/') || img.startsWith('http'));
 
-  const spotlightProduct =
-    products.find((p) => {
-      const img = getFlowerImage(p);
-      return (
-        String(p.tenSanPham || '').toLowerCase().includes('công chúa') &&
-        isLocalOrHttpImg(img)
-      );
-    }) ||
-    products.find((p) => isLocalOrHttpImg(getFlowerImage(p))) ||
-    products[0];
-
+  const spotlightPool = products.filter(
+    (p) => !isCondolenceProduct(p) && isLocalOrHttpImg(getFlowerImage(p))
+  );
+  const signatureKeywords = ['công chúa', 'tulip', 'hướng dương', 'lan hồ điệp'];
+  const spotlightSlides = [];
+  signatureKeywords.forEach((kw) => {
+    const found = spotlightPool.find(
+      (p) =>
+        String(p.tenSanPham || '').toLowerCase().includes(kw) &&
+        !spotlightSlides.some((s) => s.maSanPham === p.maSanPham)
+    );
+    if (found) spotlightSlides.push(found);
+  });
+  spotlightPool.forEach((p) => {
+    if (
+      spotlightSlides.length < 4 &&
+      !spotlightSlides.some((s) => s.maSanPham === p.maSanPham)
+    ) {
+      spotlightSlides.push(p);
+    }
+  });
+  const safeSpotlightIdx =
+    spotlightSlides.length > 0 ? spotlightIdx % spotlightSlides.length : 0;
+  const spotlightProduct = spotlightSlides[safeSpotlightIdx] || products[0];
   const spotlightImageUrl =
     spotlightProduct && isLocalOrHttpImg(getFlowerImage(spotlightProduct))
       ? getFlowerImage(spotlightProduct)
       : '/images/flowers/pink-peony-bouquet.webp';
+
+  useEffect(() => {
+    if (spotlightSlides.length <= 1 || spotlightPaused) return undefined;
+    const timer = setInterval(() => {
+      setSpotlightIdx((prev) => (prev + 1) % spotlightSlides.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [spotlightSlides.length, spotlightPaused]);
 
   const hasAnyFilter = Boolean(
     keyword ||
@@ -358,7 +382,29 @@ export default function HomePage() {
 
       {/* HERO SECTION */}
       <section className="thx-hero-section">
-        <div className="container thx-hero-grid">
+        {/* Cánh hoa rơi nhẹ & họa tiết nền pastel */}
+        <div className="thx-hero-decor" aria-hidden="true">
+          <span className="thx-hero-blob thx-hero-blob-1" />
+          <span className="thx-hero-blob thx-hero-blob-2" />
+          <svg
+            className="thx-hero-botanical"
+            viewBox="0 0 260 260"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M24 236C52 178 96 126 178 62M98 144C76 134 62 114 58 88C84 94 104 112 108 136M136 108C128 84 134 58 152 38C164 62 160 88 142 108M138 118C164 112 190 120 212 138C184 148 158 144 136 126M78 176C106 168 132 176 152 194C124 202 98 198 76 182"
+              stroke="#e11d48"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          </svg>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <span key={i} className={`thx-petal thx-petal-${i + 1}`} />
+          ))}
+        </div>
+
+        <div className="container thx-hero-grid" style={{ position: 'relative', zIndex: 2 }}>
           <div>
             <div
               style={{
@@ -368,11 +414,11 @@ export default function HomePage() {
                 background: '#ffe4e6',
                 border: '1px solid #fecdd3',
                 color: '#9f1239',
-                padding: '5px 12px',
+                padding: '4px 12px',
                 borderRadius: 999,
-                fontSize: '0.75rem',
+                fontSize: '0.74rem',
                 fontWeight: 700,
-                marginBottom: 12,
+                marginBottom: 10,
               }}
             >
               <Sparkles size={13} />
@@ -392,7 +438,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => catalogRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                className="btn btn-primary btn-lg"
+                className="btn btn-primary btn-lg thx-btn-shimmer"
               >
                 <span>Khám phá mẫu hoa</span>
                 <ArrowDown size={16} />
@@ -419,46 +465,60 @@ export default function HomePage() {
               <div>
                 <div
                   className="tabular-nums"
-                  style={{ fontSize: '1.22rem', fontWeight: 800, color: '#181316' }}
+                  style={{ fontSize: '1.18rem', fontWeight: 800, color: '#181316' }}
                 >
                   {products.length > 0 ? `${products.length}+ Mẫu` : '20+ Mẫu'}
                 </div>
-                <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>
+                <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
                   Thiết kế hoa độc bản
                 </div>
               </div>
               <div>
                 <div
                   className="tabular-nums"
-                  style={{ fontSize: '1.22rem', fontWeight: 800, color: '#181316' }}
+                  style={{ fontSize: '1.18rem', fontWeight: 800, color: '#181316' }}
                 >
                   4.9 &#9733;
                 </div>
-                <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>
+                <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
                   Đánh giá từ khách hàng
                 </div>
               </div>
               <div>
                 <div
                   className="tabular-nums"
-                  style={{ fontSize: '1.22rem', fontWeight: 800, color: '#181316' }}
+                  style={{ fontSize: '1.18rem', fontWeight: 800, color: '#181316' }}
                 >
                   2 Giờ
                 </div>
-                <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>
+                <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
                   Giao hoa hỏa tốc
                 </div>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <div className="thx-spotlight-card">
+          <div style={{ display: 'flex', justifyContent: 'center', position: 'relative' }}>
+            <div className="thx-float-badge thx-float-badge-top" aria-hidden="true">
+              <Truck size={13} color="#e11d48" />
+              <span>Giao nhanh 2H</span>
+            </div>
+            <div className="thx-float-badge thx-float-badge-bottom" aria-hidden="true">
+              <Flower2 size={13} color="#15803d" />
+              <span>Tươi đẹp 3–5 ngày</span>
+            </div>
+
+            <div
+              className="thx-spotlight-card"
+              onMouseEnter={() => setSpotlightPaused(true)}
+              onMouseLeave={() => setSpotlightPaused(false)}
+            >
               <div className="thx-spotlight-img-wrap">
                 <img
+                  key={spotlightProduct?.maSanPham || safeSpotlightIdx}
                   src={spotlightImageUrl}
                   alt={spotlightProduct?.tenSanPham || 'Bó Hồng Pastel Công Chúa'}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  className="thx-spotlight-img"
                 />
                 <span
                   style={{
@@ -510,20 +570,22 @@ export default function HomePage() {
                   gap: 10,
                 }}
               >
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div
                     style={{
                       fontWeight: 700,
-                      fontSize: '0.96rem',
+                      fontSize: '0.92rem',
                       color: '#181316',
+                      lineHeight: 1.3,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
                       overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
                     }}
                   >
                     {spotlightProduct?.tenSanPham || 'Bó Hồng Pastel Công Chúa'}
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: '#6b7280', marginTop: 2 }}>
+                  <div style={{ fontSize: '0.74rem', color: '#6b7280', marginTop: 2 }}>
                     {STORE_INFO.deliveryTime}
                   </div>
                 </div>
@@ -538,6 +600,22 @@ export default function HomePage() {
                   Xem &amp; Gợi ý AI
                 </Link>
               </div>
+
+              {spotlightSlides.length > 1 && (
+                <div className="thx-spotlight-dots" role="tablist" aria-label="Chọn mẫu hoa nổi bật">
+                  {spotlightSlides.map((slide, idx) => (
+                    <button
+                      key={slide.maSanPham}
+                      type="button"
+                      role="tab"
+                      aria-selected={idx === safeSpotlightIdx}
+                      aria-label={`Xem mẫu ${slide.tenSanPham}`}
+                      onClick={() => setSpotlightIdx(idx)}
+                      className={`thx-spotlight-dot ${idx === safeSpotlightIdx ? 'active' : ''}`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
