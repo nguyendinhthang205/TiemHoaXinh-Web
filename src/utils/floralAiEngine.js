@@ -5,6 +5,7 @@ import {
   formatVietnamPhone,
 } from './storeUtils';
 import { formatVND } from '../services/api';
+import { tryAnswerFloralKnowledge } from './floralKnowledge';
 
 const VOUCHERS_INFO = [
   { code: 'GIAM25K', desc: 'Giảm 25.000đ cho đơn từ 300.000đ' },
@@ -543,7 +544,13 @@ export function generateFloralAiReply({
     };
   }
 
-  // 9. Chăm sóc hoa tươi
+  // 9. Kiến thức chuyên sâu về hoa (ý nghĩa loài/màu, so sánh 2 loài, chăm sóc riêng, tháng sinh, lễ, kịch bản, dị ứng/thú cưng)
+  const knowledgeReply = tryAnswerFloralKnowledge({ norm, products, context });
+  if (knowledgeReply) {
+    return knowledgeReply;
+  }
+
+  // 9b. Mẹo chăm sóc hoa tươi chung
   if (/(cham soc|giu hoa tuoi|bao quan|tuoi lau|may ngay)/.test(norm)) {
     return {
       text: 'Mẹo giúp hoa tươi lâu **3–5 ngày** (riêng Lan Hồ Điệp bền **4–6 tuần**):\n• Cắt vát gốc 45° mỗi 2 ngày và thay nước mát sạch.\n• Hòa gói dưỡng hoa tiệm tặng kèm.\n• Đặt nơi thoáng mát, tránh nắng gắt và luồng gió điều hòa trực tiếp.',
