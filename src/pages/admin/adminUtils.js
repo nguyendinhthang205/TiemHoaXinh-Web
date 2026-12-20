@@ -186,9 +186,13 @@ export function formatDateOnly(val) {
 
 export function formatDateTime(val) {
   if (!val) return '';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return String(val);
-  return `${d.toLocaleTimeString('vi-VN')} ${d.toLocaleDateString('vi-VN')}`;
+  const raw = String(val).trim();
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  // shortcut: MonsterASP.NET EU server stores CET (UTC+1) without tz suffix -> +6h to VN (UTC+7); adjust to +5h during CEST or if moved to UTC
+  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const adjusted = !hasTz && raw.includes('T') ? new Date(d.getTime() + 6 * 60 * 60 * 1000) : d;
+  return `${adjusted.toLocaleTimeString('vi-VN')} ${adjusted.toLocaleDateString('vi-VN')}`;
 }
 
 export function formatShortTime(iso) {
