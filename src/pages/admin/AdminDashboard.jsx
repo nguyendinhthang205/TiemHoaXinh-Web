@@ -734,13 +734,37 @@ export default function AdminDashboard() {
     });
   };
 
+  // Đồng bộ tồn kho thật từ danh sách sản phẩm (/SanPham) vào bảng dự báo AI
+  const stockByProductId = new Map(
+    products.map((p) => [Number(p.maSanPham ?? p.id), Number(p.soLuongTon ?? 0)])
+  );
+  const syncedForecasts = forecasts
+    .map((item) => {
+      const id = Number(item.maSanPham ?? item.id);
+      const stock = stockByProductId.has(id)
+        ? stockByProductId.get(id)
+        : Number(item.soLuongTon ?? 0);
+      const predicted = Math.round(
+        Number(item.duBaoThangToi ?? item.soLuongDuBao ?? item.predictedSales ?? 0)
+      );
+      const needImport = Math.max(0, Math.round(predicted - stock + 10));
+      return {
+        ...item,
+        soLuongTon: stock,
+        duBaoThangToi: predicted,
+        deXuatNhap: needImport,
+        soLuongCanNhap: needImport,
+      };
+    })
+    .sort((a, b) => b.deXuatNhap - a.deXuatNhap);
+
   const handleExportForecastCSV = () => {
     const header = 'Ma_Hoa,Ten_Bo_Hoa,Ton_Kho_Hien_Tai,AI_Du_Bao_Thang_Toi,De_Xuat_Nhap_Them\n';
-    const rows = forecasts
+    const rows = syncedForecasts
       .map((item, idx) => {
-        const stock = item.soLuongTon ?? 15;
+        const stock = item.soLuongTon ?? 0;
         const predicted = Math.round(
-          item.duBaoThangToi ?? item.soLuongDuBao ?? item.predictedSales ?? 30
+          item.duBaoThangToi ?? item.soLuongDuBao ?? item.predictedSales ?? 0
         );
         const importQty =
           item.deXuatNhap ??
@@ -1056,19 +1080,8 @@ export default function AdminDashboard() {
     );
   });
 
-  const topForecastItem = forecasts[0];
-  const topForecastImport = topForecastItem
-    ? topForecastItem.deXuatNhap ??
-      topForecastItem.soLuongCanNhap ??
-      Math.max(
-        0,
-        Math.round(
-          (topForecastItem.duBaoThangToi ?? topForecastItem.soLuongDuBao ?? 16) -
-            (topForecastItem.soLuongTon ?? 15) +
-            10
-        )
-      )
-    : 11;
+  const topForecastItem = syncedForecasts[0];
+  const topForecastImport = topForecastItem ? topForecastItem.deXuatNhap : 0;
 
   if (!user) {
     return (
@@ -1666,7 +1679,7 @@ export default function AdminDashboard() {
 
       {activeTab === 'forecast' && (
         <AdminForecastTab
-          forecasts={forecasts}
+          forecasts={syncedForecasts}
           topForecastItem={topForecastItem}
           topForecastImport={topForecastImport}
           modelName={modelMetrics.modelName}
@@ -1675,7 +1688,7 @@ export default function AdminDashboard() {
       )}
 
       {activeTab === 'charts' && (
-        <AdminChartsTab forecasts={forecasts} modelMetrics={modelMetrics} />
+        <AdminChartsTab forecasts={syncedForecasts} modelMetrics={modelMetrics} />
       )}
 
       {activeTab === 'settings' && (
