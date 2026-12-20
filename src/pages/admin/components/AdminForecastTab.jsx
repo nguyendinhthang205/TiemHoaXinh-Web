@@ -1,5 +1,29 @@
 import React, { useState } from 'react';
-import { Download, Lightbulb, Search } from 'lucide-react';
+import { Calendar, Download, Lightbulb, Search, Sparkles } from 'lucide-react';
+
+// Hệ số mùa vụ & nhóm hoa ưu tiên nhập theo từng tháng / dịp lễ Việt Nam
+const SEASON_PROFILES = [
+  { key: 'base', short: 'AI gốc', label: 'Dữ liệu AI gốc (không nhân mùa vụ)', factor: 1.0, keywords: [], tip: 'Số liệu trực tiếp từ mô hình hồi quy tuyến tính trên lịch sử đơn hàng.' },
+  { key: 'm1', short: 'T1', label: 'Tháng 1 — Tết Dương & Giáp Tết', factor: 1.4, keywords: ['lan', 'hồ điệp', 'khai trương', 'kệ', 'đỏ', 'vàng'], tip: 'Ưu tiên nhập Lan Hồ Điệp, kệ khai trương, giỏ hoa đỏ/vàng trưng Tết.' },
+  { key: 'm2', short: 'T2 (14/2)', label: 'Tháng 2 — Valentine (14/2)', factor: 1.8, keywords: ['hồng', 'mẫu đơn', 'tulip', 'trái tim', 'tình'], tip: 'Cao điểm tình yêu 14/2: đẩy mạnh hoa hồng đỏ, tulip, mẫu đơn và hộp hoa trái tim.' },
+  { key: 'm3', short: 'T3 (8/3)', label: 'Tháng 3 — Quốc tế Phụ nữ (8/3)', factor: 1.9, keywords: ['hồng', 'tulip', 'baby', 'mẫu đơn', 'pastel', 'chúc mừng'], tip: 'Mùa bán mạnh nhất đầu năm (8/3): tăng mạnh hồng pastel, tulip, baby và giỏ chúc mừng.' },
+  { key: 'm4', short: 'T4', label: 'Tháng 4 — Mùa thường', factor: 1.0, keywords: ['hướng dương', 'ly', 'cẩm tú cầu'], tip: 'Nhu cầu ổn định theo sinh nhật/kỷ niệm, giữ tồn kho an toàn các mẫu dễ bán.' },
+  { key: 'm5', short: 'T5', label: 'Tháng 5 — Ngày của Mẹ', factor: 1.3, keywords: ['cẩm chướng', 'lan', 'hồng', 'cát tường', 'tím'], tip: 'Tăng nhẹ các mẫu tặng mẹ/gia đình: cẩm chướng, lan hồ điệp, cát tường và hồng kem.' },
+  { key: 'm6', short: 'T6', label: 'Tháng 6 — Mùa cưới & Kỷ niệm', factor: 1.2, keywords: ['cưới', 'baby', 'tulip', 'trắng'], tip: 'Tập trung hoa cưới cầm tay, baby trắng và tulip trắng.' },
+  { key: 'm7', short: 'T7', label: 'Tháng 7 — Mùa thường', factor: 1.0, keywords: ['hướng dương', 'cẩm tú cầu', 'sinh nhật'], tip: 'Nhu cầu đều, nên nhập vừa phải để tránh tồn kho héo hoa cắt cành.' },
+  { key: 'm7al', short: 'T7 Âm (Vu Lan)', label: 'Tháng 7 Âm lịch — Vu Lan & Chia buồn', factor: 1.5, keywords: ['ly', 'trắng', 'lan', 'tang', 'chia buồn', 'hồng', 'cát tường'], tip: 'Nhu cầu báo hiếu & lễ cúng tăng cao: ưu tiên hoa ly trắng, lan trắng/tím, hoa chia buồn và hồng cài áo.' },
+  { key: 'm8', short: 'T8', label: 'Tháng 8 — Khai trương & Trung thu', factor: 1.15, keywords: ['khai trương', 'kệ', 'hướng dương', 'lan', 'giỏ'], tip: 'Ưu tiên kệ/giỏ hoa khai trương, hướng dương và lan hồ điệp.' },
+  { key: 'm9', short: 'T9', label: 'Tháng 9 — Đầu mùa cưới', factor: 1.15, keywords: ['cưới', 'cẩm tú cầu', 'baby', 'pastel'], tip: 'Chuẩn bị dần hoa cưới cầm tay, cẩm tú cầu và bó pastel.' },
+  { key: 'm10', short: 'T10 (20/10)', label: 'Tháng 10 — Phụ nữ Việt Nam (20/10)', factor: 1.9, keywords: ['hồng', 'mẫu đơn', 'tulip', 'baby', 'giỏ', 'chúc mừng'], tip: 'Cao điểm 20/10: nhập gấp hồng đỏ/pastel, mẫu đơn, tulip và giỏ hoa chúc mừng.' },
+  { key: 'm11', short: 'T11 (20/11)', label: 'Tháng 11 — Nhà giáo Việt Nam (20/11)', factor: 1.7, keywords: ['hướng dương', 'ly', 'cẩm chướng', 'lan', 'giỏ', 'hồng'], tip: 'Cao điểm tri ân 20/11: ưu tiên hướng dương, hoa ly, cẩm chướng và giỏ hoa sang trọng.' },
+  { key: 'm12', short: 'T12', label: 'Tháng 12 — Giáng sinh & Cuối năm', factor: 1.45, keywords: ['hồng', 'đỏ', 'lan', 'khai trương', 'kệ', 'tím'], tip: 'Tăng nhập hoa tông đỏ/ấm cho Giáng sinh, sự kiện tổng kết và khai trương cuối năm.' },
+];
+
+function isSeasonalMatch(name, season) {
+  if (!season || season.keywords.length === 0) return false;
+  const low = String(name || '').toLowerCase();
+  return season.keywords.some((kw) => low.includes(kw));
+}
 
 export default function AdminForecastTab({
   forecasts,
@@ -10,17 +34,26 @@ export default function AdminForecastTab({
 }) {
   const [search, setSearch] = useState('');
   const [onlyUrgent, setOnlyUrgent] = useState(false);
+  const [seasonKey, setSeasonKey] = useState('base');
 
-  const visibleForecasts = forecasts.filter((item) => {
-    const stock = item.soLuongTon ?? 15;
-    const predicted =
-      item.duBaoThangToi ?? item.soLuongDuBao ?? item.predictedSales ?? 30;
-    const importQty =
-      item.deXuatNhap ??
-      item.soLuongCanNhap ??
-      Math.max(0, Math.round(predicted - stock + 10));
+  const season = SEASON_PROFILES.find((s) => s.key === seasonKey) || SEASON_PROFILES[0];
 
-    if (onlyUrgent && importQty <= 15) return false;
+  const enrichedForecasts = forecasts
+    .map((item) => {
+      const stock = Number(item.soLuongTon ?? 0);
+      const basePredicted = Number(
+        item.duBaoThangToi ?? item.soLuongDuBao ?? item.predictedSales ?? 0
+      );
+      const matched = isSeasonalMatch(item.tenSanPham, season);
+      const multiplier = season.key === 'base' ? 1 : season.factor * (matched ? 1.2 : 1);
+      const predicted = Math.max(0, Math.round(basePredicted * multiplier));
+      const importQty = Math.max(0, Math.round(predicted - stock + 10));
+      return { ...item, _stock: stock, _predicted: predicted, _importQty: importQty, _matched: matched };
+    })
+    .sort((a, b) => b._importQty - a._importQty);
+
+  const visibleForecasts = enrichedForecasts.filter((item) => {
+    if (onlyUrgent && item._importQty <= 15) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       return (
@@ -31,16 +64,11 @@ export default function AdminForecastTab({
     return true;
   });
 
-  const urgentCount = forecasts.filter((item) => {
-    const stock = item.soLuongTon ?? 15;
-    const predicted =
-      item.duBaoThangToi ?? item.soLuongDuBao ?? item.predictedSales ?? 30;
-    const importQty =
-      item.deXuatNhap ??
-      item.soLuongCanNhap ??
-      Math.max(0, Math.round(predicted - stock + 10));
-    return importQty > 15;
-  }).length;
+  const urgentCount = enrichedForecasts.filter((item) => item._importQty > 15).length;
+  const activeTopItem = enrichedForecasts[0] || topForecastItem;
+  const activeTopImport = activeTopItem
+    ? activeTopItem._importQty ?? Math.round(topForecastImport || 0)
+    : 0;
 
   return (
     <div className="panel" style={{ padding: 24 }}>
@@ -74,7 +102,79 @@ export default function AdminForecastTab({
         </button>
       </div>
 
-      {topForecastItem && (
+      {/* Chọn tháng / mùa vụ dự báo */}
+      <div
+        style={{
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          borderRadius: 14,
+          padding: '12px 14px',
+          marginBottom: 14,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: '0.83rem',
+            fontWeight: 700,
+            color: '#0f172a',
+            marginBottom: 8,
+          }}
+        >
+          <Calendar size={15} color="#0284c7" />
+          <span>Dự báo theo tháng &amp; mùa lễ Việt Nam:</span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          {SEASON_PROFILES.map((s) => {
+            const active = s.key === seasonKey;
+            const isPeak = s.factor >= 1.5;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setSeasonKey(s.key)}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 999,
+                  border: active ? '1px solid #0284c7' : isPeak ? '1px solid #fecdd3' : '1px solid #e2e8f0',
+                  background: active ? '#0284c7' : isPeak ? '#fff1f2' : '#ffffff',
+                  color: active ? '#ffffff' : isPeak ? '#be123c' : '#334155',
+                  fontSize: '0.78rem',
+                  fontWeight: active || isPeak ? 700 : 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {s.short}
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ fontSize: '0.83rem', color: '#334155', lineHeight: 1.45 }}>
+          <b style={{ color: '#0369a1' }}>{season.label}</b>{' '}
+          {season.key !== 'base' && (
+            <span
+              style={{
+                display: 'inline-block',
+                marginLeft: 4,
+                marginRight: 6,
+                padding: '1px 7px',
+                borderRadius: 999,
+                background: '#e0f2fe',
+                color: '#0369a1',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+              }}
+            >
+              ×{season.factor} nhu cầu (ưu tiên ×1.2)
+            </span>
+          )}
+          — {season.tip}
+        </div>
+      </div>
+
+      {activeTopItem && (
         <div
           style={{
             background: '#fffafb',
@@ -91,8 +191,8 @@ export default function AdminForecastTab({
         >
           <Lightbulb size={18} color="#e11d48" style={{ flexShrink: 0 }} />
           <span>
-            <b>Khuyến nghị ưu tiên từ AI:</b> Tháng tới nên nhập thêm khoảng{' '}
-            <b>+{Math.round(topForecastImport)} bó {topForecastItem.tenSanPham}</b> để đáp ứng nhu cầu tăng cao.
+            <b>Khuyến nghị ưu tiên từ AI ({season.short}):</b> Nên nhập thêm khoảng{' '}
+            <b>+{Math.round(activeTopImport)} bó {activeTopItem.tenSanPham}</b> để đáp ứng nhu cầu tăng cao.
           </span>
         </div>
       )}
@@ -162,13 +262,9 @@ export default function AdminForecastTab({
           </thead>
           <tbody>
             {visibleForecasts.map((item, idx) => {
-              const stock = item.soLuongTon ?? 15;
-              const predicted =
-                item.duBaoThangToi ?? item.soLuongDuBao ?? item.predictedSales ?? 30;
-              const importQty =
-                item.deXuatNhap ??
-                item.soLuongCanNhap ??
-                Math.max(0, Math.round(predicted - stock + 10));
+              const stock = item._stock;
+              const predicted = item._predicted;
+              const importQty = item._importQty;
               const urgent = importQty > 15;
               const moderate = importQty > 0 && importQty <= 15;
 
@@ -181,7 +277,27 @@ export default function AdminForecastTab({
                     #{item.maSanPham ?? idx + 1}
                   </td>
                   <td style={{ padding: '12px 10px', fontWeight: 600 }}>
-                    {item.tenSanPham}
+                    <span>{item.tenSanPham}</span>
+                    {item._matched && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          marginLeft: 8,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: '#e0f2fe',
+                          color: '#0369a1',
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          verticalAlign: 'middle',
+                        }}
+                      >
+                        <Sparkles size={10} />
+                        Ưu tiên mùa
+                      </span>
+                    )}
                   </td>
                   <td className="thx-nowrap tabular-nums" style={{ padding: '12px 10px' }}>
                     {stock} bó
